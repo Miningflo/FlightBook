@@ -36,6 +36,10 @@ export function DriveBanners({ hiddenRecords }: { hiddenRecords: number }) {
   }
 
   const b = state.backup;
+  // After "Sign in and back up" the sign-in window closes well before the upload ends. Keep saying so, or the
+  // banner looks done and a reload cuts the backup off. Only for a backup this banner started: the quiet
+  // background ones should not flash a banner.
+  if (b.status === 'running' && busy) return <div className="banner" role="status">Backing up… keep this open until it finishes.</div>;
   if (b.status === 'pending-signin') {
     return (
       <div className="banner" role="status">
