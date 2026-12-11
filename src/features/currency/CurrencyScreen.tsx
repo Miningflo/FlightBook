@@ -1,8 +1,10 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../../AppContext';
 import { CLASS_RATING_LABELS, MEDICAL_CLASS_LABELS, type ClassRating, type Flight, type IsoDate, type MedicalClass, type TypeRating } from '../../domain/types';
 import { byClass, type ProficiencyCheck, type RollingCheck, type RollingCurrency, type SectorProgress, type SepCheck, type ValidityCheck, classExpiryOf, classExpiryPatch, currencyClasses, irStatus, isExperienceClass, languageStatus, medicalStatus, nightCurrency, nightExemptByIr, routeSectors, passengerCurrency, proficiencyCheckStatus, sepRevalidation, typeRatingStatus, typeRouteSectors, unassignedTypeFlights, byType } from '../../domain/currency';
 import { pplProgress, showPplProgress, type PplMeasure } from '../../domain/pplProgress';
+import { bestCrossCountry, soloChains, soloCrossCountryMin, type CrossCountryCandidate } from '../../domain/pplCrossCountry';
+import type { LatLon } from '../../domain/geo';
 import { DEFAULT_RULES, type RenewalRule, type RollingRule, type RuleSource } from '../../domain/rules';
 import { addDays, checkDate, formatHHMM, isValidIsoDate } from '../../domain/time';
 import { uuid } from '../../domain/id';
@@ -644,11 +646,37 @@ function TypeRatingsCard({ today, cls }: { today: IsoDate; cls: ClassRating }) {
 }
 
 /** `cls` comes from the address (#/currency/OTHER), so coming back from a flight lands on the same chip. */
+/** What the best chain of solo flights says about the 270 km cross-country, in words. */
+function crossCountryText(c: CrossCountryCandidate | null, km: number, airportsLoaded: boolean): string {
+  if (!c) return `No chain of solo flights found yet. Fly from your base to two other aerodromes and log each leg as SPIC.`;
+  const trip = `${c.places.join(' → ')} on ${formatShortDate(c.date)}`;
+  switch (c.verdict) {
+    case 'qualifies': return `Possible: ${trip}, about ${Math.round(c.distanceKm ?? 0)} km. Check it with your instructor.`;
+    case 'too-short': return `Longest solo chain: ${trip}, about ${Math.round(c.distanceKm ?? 0)} km, ${Math.round(km - (c.distanceKm ?? 0))} km short.`;
+    case 'too-few-landings': return `Longest solo chain: ${trip}. It lands at only one aerodrome other than where it started; two are needed.`;
+    case 'unknown-distance': return airportsLoaded
+      ? `Solo chain found: ${trip}, but ${c.missing.join(', ')} ${c.missing.length === 1 ? 'is' : 'are'} not in the airport list, so its length is unknown.`
+      : `Solo chain found: ${trip}. Import the airport list in Settings to measure its length.`;
+  }
+}
+
 /** For a student: hours towards the PPL(A) experience requirement. Shown until an SEP (land) expiry date is entered. */
-function PplProgressCard() {
-  const { data } = useApp();
+function PplProgressCard({ today }: { today: IsoDate }) {
+  const { data, airports } = useApp();
   const rule = DEFAULT_RULES.ppl;
   const p = useMemo(() => pplProgress({ flights: data.flights, fstd: data.fstd, experience: data.previousExperience }, rule), [data.flights, data.fstd, data.previousExperience, rule]);
+  const xcMin = useMemo(() => soloCrossCountryMin(data.flights), [data.flights]);
+  // coordinates only for the places on solo chains: that is all the length of a cross-country needs
+  const codes = useMemo(() => [...new Set(soloChains(data.flights).flatMap((c) => c.places))], [data.flights]);
+  const [coords, setCoords] = useState<{ found: ReadonlyMap<string, LatLon>; loaded: boolean }>({ found: new Map(), loaded: false });
+  useEffect(() => {
+    let live = true;
+    void Promise.all([airports.count(), airports.getMany(codes)]).then(([count, found]) => { if (live) setCoords({ found, loaded: count > 0 }); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [airports, codes]);
+  const best = useMemo(() => bestCrossCountry(data.flights, coords.found, rule), [data.flights, coords.found, rule]);
+  const firstSolo = useMemo(() => data.flights.filter((f) => f.isSpic).map((f) => f.date).sort()[0] ?? null, [data.flights]);
+  const medical = medicalStatus(data.settings.medicalExpiry, today);
   const row = (label: string, m: PplMeasure) => (
     <Row label={label} have={m.have} need={m.need} display={`${formatHHMM(m.have)} / ${formatHHMM(m.need)}`} ok={m.met} />
   );
@@ -661,13 +689,22 @@ function PplProgressCard() {
       {row('Flight instruction in total', p.total)}
       {row('Dual instruction', p.dual)}
       {row('Supervised solo (SPIC)', p.solo)}
+      <Row label="Solo cross-country (estimate)" have={xcMin} need={rule.soloCrossCountryMin} display={`${formatHHMM(xcMin)} / ${formatHHMM(rule.soloCrossCountryMin)}`} ok={xcMin >= rule.soloCrossCountryMin} />
       <p className="hint">
         Simulator: {formatHHMM(p.fstd.logged)} logged, {formatHHMM(p.fstd.counted)} counted (at most {formatHHMM(p.fstd.max)}).
-        Mark your solo flights SPIC on the flight form, or they are not counted.
+        Mark your solo flights SPIC on the flight form, or they are not counted. Solo cross-country counts SPIC flights that land somewhere other than where they took off.
       </p>
+      <div className="headline" style={{ fontSize: '1rem' }}>{rule.crossCountryKm} km solo cross-country</div>
+      <p className="hint">{crossCountryText(best, rule.crossCountryKm, coords.loaded)}</p>
+      <div className="headline" style={{ fontSize: '1rem' }}>Before the skill test</div>
+      <ul className="hint">
+        <li>First solo: {firstSolo ? formatDate(firstSolo) : 'not yet (log a flight as SPIC)'}</li>
+        <li>Medical certificate: {medical.state === 'not-set' ? 'not entered (add it below)'
+          : medical.state === 'expired' ? `expired on ${formatShortDate(medical.expiry!)}`
+            : `valid until ${formatShortDate(medical.expiry!)}`}</li>
+      </ul>
       <p className="hint">
-        Not checked yet: the 5 hours of solo cross-country, the one flight of {rule.crossCountryKm} km with two full-stop landings elsewhere,
-        and the exams. Your training organisation decides when you are ready.
+        Not tracked yet: the theoretical knowledge exam and the skill test. Your training organisation decides when you are ready.
       </p>
       <RulesNote rule={rule} />
     </div>
@@ -704,7 +741,7 @@ export function CurrencyScreen({ cls: routeCls }: { cls?: ClassRating }) {
       <p className="hint" style={{ margin: '0 4px 12px' }}>
         A guide, not an approval: you remain responsible for your currency and ratings. Check your licence and the authority that issued it.
       </p>
-      {showPplProgress(data.settings) && <PplProgressCard />}
+      {showPplProgress(data.settings) && <PplProgressCard today={today} />}
       <div className="range-chips" role="group" aria-label="Aircraft class">
         {classes.map((c) => <button key={c} type="button" className="chip" aria-pressed={cls === c} onClick={() => setCls(c)}>{CLASS_RATING_LABELS[c]}</button>)}
       </div>

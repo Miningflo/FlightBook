@@ -232,7 +232,7 @@ export const LANGUAGE_PROFICIENCY: LanguageRule = {
 
 /**
  * What a student needs before the PPL(A) skill test (FCL.210.A(a)): hours of flight instruction. The solo
- * cross-country (5 hours, with one flight of at least 270 km) is not checked yet: see `todo`.
+ * cross-country (5 hours, with one flight of at least 270 km) is only estimated: see `todo`.
  *
  * `verified` is false on purpose. The text below was read in EASA's paginated edition (revision from August
  * 2023, FCL.210.A tagged Regulation (EU) 2020/359). The October 2026 revision, which incorporates Regulation
@@ -249,11 +249,11 @@ export const PPL_A_EXPERIENCE: PplRule = {
   reference: 'FCL.210.A(a): applicants for a PPL(A) shall have completed at least 45 hours of flight instruction in aeroplanes or TMGs, 5 of which may have been completed in an FSTD, including at least 25 hours of dual flight instruction and 10 hours of supervised solo flight time, including at least 5 hours of solo cross-country flight time with at least 1 cross-country flight of at least 270 km (150 NM), during which full stop landings at 2 aerodromes different from the aerodrome of departure shall be made. FCL.210: the training course is completed at an ATO or a DTO. The skill test (FCL.235), the theoretical knowledge examination and a medical certificate are separate requirements.',
   verified: false,
   todo: [
-    'Not checked by the app: the 5 hours of solo cross-country flight time and the one cross-country flight of at least 270 km with full stop landings at two other aerodromes. The logbook does not mark cross-country flights, and the rule does not say whether the 270 km is measured along the route or in a straight line.',
+    'Solo cross-country is estimated, not checked. The hours row counts solo flights that land somewhere other than where they took off; the logbook does not mark cross-country flights, so a navigation exercise that returns to the departure aerodrome is missed. The 270 km flight is looked for among solo flights in a row, each leaving from where the last landed, and measured along that route from airport to airport; FCL.210.A does not say whether it is the route or the straight line, so the student and the instructor have to confirm it.',
     'Solo time is the time of flights marked SPIC (student pilot-in-command). A solo flight not marked SPIC is not counted; dual time on a flight counts as dual even when it is also marked SPIC.',
     'Simulator time counts only up to the FSTD limit above. The October 2026 revision (Regulation (EU) 2026/781 on FSTDs) could not be read, so that limit may have changed.',
     'Only your training organisation can say you have completed the course. The holders of a LAPL(A), an SPL with TMG privileges or another pilot licence need fewer hours (FCL.210.A(b) to (d)); the app only shows the full course.',
-    'The theoretical knowledge examination, the medical certificate, radiotelephony and the skill test are not tracked yet.',
+    'The theoretical knowledge examination and the skill test are not tracked yet. The medical is the expiry date entered further down this screen.',
   ],
 };
 
