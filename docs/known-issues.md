@@ -51,6 +51,7 @@ of truth; the main ones:
   120-day extension in commercial air transport (FCL.060(c)).
 - The app never works out a validity period itself (medical, type rating, language endorsement): you enter the
   date from your licence. Medical age-band edges are explained on the card but not checked.
+- The PPL(A) training card (FCL.210.A(a)) shows hours only: 45 in total, 25 dual, 10 supervised solo, and at most 5 of simulator time. The 5 hours of solo cross-country and the 270 km flight with two full-stop landings are not checked, the exams and the skill test are not tracked, and the reduced requirements for holders of another licence (FCL.210.A(b) to (d)) are not shown. It is marked unverified: the text was read in the August 2023 revision, and the October 2026 revision (with Regulation (EU) 2026/781 on FSTDs) could not be read. It shows until an SEP (land) expiry date is entered. `src/domain/pplProgress.ts`
 - The figures are EASA's; a UK CAA licence follows different wording.
 
 ## Tooling

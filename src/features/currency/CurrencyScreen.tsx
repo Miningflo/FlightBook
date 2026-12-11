@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../../AppContext';
 import { CLASS_RATING_LABELS, MEDICAL_CLASS_LABELS, type ClassRating, type Flight, type IsoDate, type MedicalClass, type TypeRating } from '../../domain/types';
 import { byClass, type ProficiencyCheck, type RollingCheck, type RollingCurrency, type SectorProgress, type SepCheck, type ValidityCheck, classExpiryOf, classExpiryPatch, currencyClasses, irStatus, isExperienceClass, languageStatus, medicalStatus, nightCurrency, nightExemptByIr, routeSectors, passengerCurrency, proficiencyCheckStatus, sepRevalidation, typeRatingStatus, typeRouteSectors, unassignedTypeFlights, byType } from '../../domain/currency';
+import { pplProgress, showPplProgress, type PplMeasure } from '../../domain/pplProgress';
 import { DEFAULT_RULES, type RenewalRule, type RollingRule, type RuleSource } from '../../domain/rules';
 import { addDays, checkDate, formatHHMM, isValidIsoDate } from '../../domain/time';
 import { uuid } from '../../domain/id';
@@ -643,6 +644,36 @@ function TypeRatingsCard({ today, cls }: { today: IsoDate; cls: ClassRating }) {
 }
 
 /** `cls` comes from the address (#/currency/OTHER), so coming back from a flight lands on the same chip. */
+/** For a student: hours towards the PPL(A) experience requirement. Shown until an SEP (land) expiry date is entered. */
+function PplProgressCard() {
+  const { data } = useApp();
+  const rule = DEFAULT_RULES.ppl;
+  const p = useMemo(() => pplProgress({ flights: data.flights, fstd: data.fstd, experience: data.previousExperience }, rule), [data.flights, data.fstd, data.previousExperience, rule]);
+  const row = (label: string, m: PplMeasure) => (
+    <Row label={label} have={m.have} need={m.need} display={`${formatHHMM(m.have)} / ${formatHHMM(m.need)}`} ok={m.met} />
+  );
+  return (
+    <div className="card cur-card">
+      <div className="head">
+        <div><h3>PPL(A) training</h3><div className="hint">Flight instruction hours before the skill test (FCL.210.A)</div></div>
+        <StatusPill status={p.hoursMet ? 'green' : 'unknown'} label={p.hoursMet ? 'Hours met' : 'In progress'} />
+      </div>
+      {row('Flight instruction in total', p.total)}
+      {row('Dual instruction', p.dual)}
+      {row('Supervised solo (SPIC)', p.solo)}
+      <p className="hint">
+        Simulator: {formatHHMM(p.fstd.logged)} logged, {formatHHMM(p.fstd.counted)} counted (at most {formatHHMM(p.fstd.max)}).
+        Mark your solo flights SPIC on the flight form, or they are not counted.
+      </p>
+      <p className="hint">
+        Not checked yet: the 5 hours of solo cross-country, the one flight of {rule.crossCountryKm} km with two full-stop landings elsewhere,
+        and the exams. Your training organisation decides when you are ready.
+      </p>
+      <RulesNote rule={rule} />
+    </div>
+  );
+}
+
 export function CurrencyScreen({ cls: routeCls }: { cls?: ClassRating }) {
   const { data, go } = useApp();
   // the later of the local and UTC date, so nothing reads as valid past its expiry (see checkDate)
@@ -673,6 +704,7 @@ export function CurrencyScreen({ cls: routeCls }: { cls?: ClassRating }) {
       <p className="hint" style={{ margin: '0 4px 12px' }}>
         A guide, not an approval: you remain responsible for your currency and ratings. Check your licence and the authority that issued it.
       </p>
+      {showPplProgress(data.settings) && <PplProgressCard />}
       <div className="range-chips" role="group" aria-label="Aircraft class">
         {classes.map((c) => <button key={c} type="button" className="chip" aria-pressed={cls === c} onClick={() => setCls(c)}>{CLASS_RATING_LABELS[c]}</button>)}
       </div>
