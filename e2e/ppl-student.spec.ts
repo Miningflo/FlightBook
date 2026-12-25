@@ -33,7 +33,7 @@ test('three solo legs in a row are found as a cross-country, with the airports m
         id: `leg-${i}`, createdAt: 1, updatedAt: 1, date: '2026-11-10', depPlace: dep, depTimeUtc: t, arrPlace: arr, arrTimeUtc: t + 3_000_000,
         aircraftId: 'a', registration: 'OO-ABC', aircraftMake: 'Cessna', aircraftModel: '172', aircraftVariant: '', aircraftClass: 'SEP_LAND',
         spSeMin: 50, spMeMin: 0, mpMin: 0, totalMin: 50, picNameId: 'p', takeoffsDay: 1, takeoffsNight: 0, landingsDay: 1, landingsNight: 0,
-        nightMin: 0, ifrMin: 0, picMin: 50, copiMin: 0, dualMin: 0, instMin: 0, isPicus: false, isSpic: true, remarks: '', attachmentIds: [], overrides: {},
+        nightMin: 0, ifrMin: 0, picMin: 50, copiMin: 0, dualMin: 0, instMin: 0, isPicus: false, isSpic: false, remarks: '', attachmentIds: [], overrides: {},
       };
     };
     const tx = db.transaction(['flights', 'airports'], 'readwrite');

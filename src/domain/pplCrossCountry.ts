@@ -1,11 +1,12 @@
 import type { Flight, IsoDate, Minutes } from './types';
 import { distanceKm, type LatLon } from './geo';
 import { DEFAULT_RULES, type PplRule } from './rules';
+import { soloMinutesOf } from './pplProgress';
 
 /**
  * Solo cross-country for the PPL(A) (FCL.210.A(a)(2)). One logged flight is one take-off to one full-stop
  * landing, so a cross-country with two full-stop landings is two or more flights in a row. Nothing in the
- * logbook links them, so they are found: consecutive solo (SPIC) flights, each leaving from where the last
+ * logbook links them, so they are found: consecutive solo flights, each leaving from where the last
  * one landed, with no other flight in between. The result is a suggestion for the student and the
  * instructor to confirm, never a verdict: the rule does not say whether the 270 km is the route flown or
  * the straight line, so the route (the sum of the legs, airport to airport) is used and `rule.todo` says so.
@@ -13,13 +14,12 @@ import { DEFAULT_RULES, type PplRule } from './rules';
 
 const code = (place: string): string => place.trim().toUpperCase();
 
-/** Solo time (SPIC, less any dual on the same flight) on flights that land somewhere other than they took off from. */
+/** Solo time on flights that land somewhere other than they took off from. */
 export function soloCrossCountryMin(flights: readonly Flight[]): Minutes {
   let min = 0;
   for (const f of flights) {
-    if (!f.isSpic) continue;
     const dep = code(f.depPlace); const arr = code(f.arrPlace);
-    if (dep && arr && dep !== arr) min += Math.max(0, f.totalMin - f.dualMin);
+    if (dep && arr && dep !== arr) min += soloMinutesOf(f);
   }
   return min;
 }
@@ -47,7 +47,7 @@ export function soloChains(flights: readonly Flight[]): SoloChain[] {
   };
   for (const f of sorted) {
     const dep = code(f.depPlace); const arr = code(f.arrPlace);
-    if (!f.isSpic || !dep || !arr) { close(); continue; }
+    if (soloMinutesOf(f) === 0 || !dep || !arr) { close(); continue; }
     const last = run[run.length - 1];
     if (last && code(last.arrPlace) !== dep) close();
     run.push(f);

@@ -238,6 +238,10 @@ export const LANGUAGE_PROFICIENCY: LanguageRule = {
  * 2023, FCL.210.A tagged Regulation (EU) 2020/359). The October 2026 revision, which incorporates Regulation
  * (EU) 2026/781 on the use of FSTDs for pilot training, could not be read, so the FSTD limit in particular
  * may have changed. Check it before relying on the card.
+ *
+ * The FCL.010 definitions the card rests on ("solo flight time" is as the sole occupant; SPIC is with an
+ * instructor who only observes) were read in the Official Journal text of Regulation (EU) No 1178/2011 as
+ * first published, not in a consolidated version.
  */
 export const PPL_A_EXPERIENCE: PplRule = {
   totalMin: 45 * 60,
@@ -249,8 +253,8 @@ export const PPL_A_EXPERIENCE: PplRule = {
   reference: 'FCL.210.A(a): applicants for a PPL(A) shall have completed at least 45 hours of flight instruction in aeroplanes or TMGs, 5 of which may have been completed in an FSTD, including at least 25 hours of dual flight instruction and 10 hours of supervised solo flight time, including at least 5 hours of solo cross-country flight time with at least 1 cross-country flight of at least 270 km (150 NM), during which full stop landings at 2 aerodromes different from the aerodrome of departure shall be made. FCL.210: the training course is completed at an ATO or a DTO. The skill test (FCL.235), the theoretical knowledge examination and a medical certificate are separate requirements.',
   verified: false,
   todo: [
-    'Solo cross-country is estimated, not checked. The hours row counts solo flights that land somewhere other than where they took off; the logbook does not mark cross-country flights, so a navigation exercise that returns to the departure aerodrome is missed. The 270 km flight is looked for among solo flights in a row, each leaving from where the last landed, and measured along that route from airport to airport; FCL.210.A does not say whether it is the route or the straight line, so the student and the instructor have to confirm it.',
-    'Solo time is the time of flights marked SPIC (student pilot-in-command). A solo flight not marked SPIC is not counted; dual time on a flight counts as dual even when it is also marked SPIC.',
+    'Solo cross-country is estimated, not checked. The hours row counts solo flights that land somewhere other than where they took off; the logbook does not mark cross-country flights, so a navigation exercise that returns to the departure aerodrome is missed. Previous experience records do not say which hours were cross-country, so none of theirs are counted. The 270 km flight is looked for among solo flights in a row, each leaving from where the last landed, and measured along that route from airport to airport; FCL.210.A does not say whether it is the route or the straight line, so the student and the instructor have to confirm it.',
+    'Solo time is PIC time on a flight with no dual, co-pilot or instructor time and not marked SPIC or PICUS; in a previous experience record, PIC time less SPIC, PICUS and instructor time. The logbook does not record who was on board, so log as PIC without DUAL only what you flew alone. SPIC is not solo (FCL.010: an instructor is on board, observing) and is not counted at all.',
     'Simulator time counts only up to the FSTD limit above. The October 2026 revision (Regulation (EU) 2026/781 on FSTDs) could not be read, so that limit may have changed.',
     'Only your training organisation can say you have completed the course. The holders of a LAPL(A), an SPL with TMG privileges or another pilot licence need fewer hours (FCL.210.A(b) to (d)); the app only shows the full course.',
     'The theoretical knowledge examination and the skill test are not tracked yet. The medical is the expiry date entered further down this screen.',

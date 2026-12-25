@@ -13,17 +13,18 @@ let t = 0;
 /** A solo leg on `date`, one hour after the last one so the order is stable. */
 const leg = (date: string, dep: string, arr: string, o: Partial<Flight> = {}): Flight => {
   const dt = Date.parse(`${date}T08:00:00Z`) + (t += 3_600_000);
-  return flight(date, { depPlace: dep, arrPlace: arr, isSpic: true, depTimeUtc: dt, arrTimeUtc: dt + 3_000_000, ...o });
+  return flight(date, { depPlace: dep, arrPlace: arr, depTimeUtc: dt, arrTimeUtc: dt + 3_000_000, ...o });
 };
 
 describe('solo cross-country time', () => {
-  it('counts SPIC flights between two different aerodromes only', () => {
+  it('counts solo flights between two different aerodromes only', () => {
     expect(soloCrossCountryMin([
       leg('2026-03-01', 'EBAW', 'EBKT', { totalMin: 50 }),
       leg('2026-03-01', 'EBKT', 'EBKT', { totalMin: 40 }), // circuits: same aerodrome
-      leg('2026-03-02', 'EBAW', 'EBOS', { totalMin: 60, isSpic: false }), // not solo
-      leg('2026-03-03', 'ebos', ' EBAW ', { totalMin: 30, dualMin: 10 }), // case and spaces do not matter; dual is not solo
-    ])).toBe(50 + 20);
+      leg('2026-03-02', 'EBAW', 'EBOS', { totalMin: 60, isSpic: true }), // instructor on board: not solo
+      leg('2026-03-03', 'ebos', ' EBAW ', { totalMin: 30 }), // case and spaces do not matter
+      leg('2026-03-04', 'EBAW', 'EBKT', { totalMin: 30, dualMin: 30, picMin: 0 }), // dual is not solo
+    ])).toBe(50 + 30);
   });
 });
 
@@ -40,7 +41,7 @@ describe('chains of solo flights', () => {
   it('a flight that does not continue, or a non-solo flight in between, breaks it', () => {
     expect(soloChains([leg('2026-03-01', 'EBAW', 'EBKT'), leg('2026-03-01', 'EBOS', 'EBAW')])).toEqual([]);
     const first = leg('2026-03-01', 'EBAW', 'EBKT');
-    const mid = leg('2026-03-01', 'EBKT', 'EBKT', { isSpic: false, dualMin: 60 });
+    const mid = leg('2026-03-01', 'EBKT', 'EBKT', { picMin: 0, dualMin: 60 });
     const last = leg('2026-03-01', 'EBKT', 'EBOS');
     expect(soloChains([first, mid, last])).toEqual([]);
   });

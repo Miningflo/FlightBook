@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../../AppContext';
 import { CLASS_RATING_LABELS, MEDICAL_CLASS_LABELS, type ClassRating, type Flight, type IsoDate, type MedicalClass, type TypeRating } from '../../domain/types';
 import { byClass, type ProficiencyCheck, type RollingCheck, type RollingCurrency, type SectorProgress, type SepCheck, type ValidityCheck, classExpiryOf, classExpiryPatch, currencyClasses, irStatus, isExperienceClass, languageStatus, medicalStatus, nightCurrency, nightExemptByIr, routeSectors, passengerCurrency, proficiencyCheckStatus, sepRevalidation, typeRatingStatus, typeRouteSectors, unassignedTypeFlights, byType } from '../../domain/currency';
-import { pplProgress, showPplProgress, type PplMeasure } from '../../domain/pplProgress';
+import { pplProgress, showPplProgress, soloMinutesOf, soloMinutesOfExperience, type PplMeasure } from '../../domain/pplProgress';
 import { bestCrossCountry, soloChains, soloCrossCountryMin, type CrossCountryCandidate } from '../../domain/pplCrossCountry';
 import type { LatLon } from '../../domain/geo';
 import { DEFAULT_RULES, type RenewalRule, type RollingRule, type RuleSource } from '../../domain/rules';
@@ -648,7 +648,7 @@ function TypeRatingsCard({ today, cls }: { today: IsoDate; cls: ClassRating }) {
 /** `cls` comes from the address (#/currency/OTHER), so coming back from a flight lands on the same chip. */
 /** What the best chain of solo flights says about the 270 km cross-country, in words. */
 function crossCountryText(c: CrossCountryCandidate | null, km: number, airportsLoaded: boolean): string {
-  if (!c) return `No chain of solo flights found yet. Fly from your base to two other aerodromes and log each leg as SPIC.`;
+  if (!c) return `No chain of solo flights found yet. Fly from your base to two other aerodromes and log each leg as PIC.`;
   const trip = `${c.places.join(' → ')} on ${formatShortDate(c.date)}`;
   switch (c.verdict) {
     case 'qualifies': return `Possible: ${trip}, about ${Math.round(c.distanceKm ?? 0)} km. Check it with your instructor.`;
@@ -675,7 +675,8 @@ function PplProgressCard({ today }: { today: IsoDate }) {
     return () => { live = false; };
   }, [airports, codes]);
   const best = useMemo(() => bestCrossCountry(data.flights, coords.found, rule), [data.flights, coords.found, rule]);
-  const firstSolo = useMemo(() => data.flights.filter((f) => f.isSpic).map((f) => f.date).sort()[0] ?? null, [data.flights]);
+  const firstSolo = useMemo(() => data.flights.filter((f) => soloMinutesOf(f) > 0).map((f) => f.date).sort()[0] ?? null, [data.flights]);
+  const soloBefore = data.previousExperience.some((e) => soloMinutesOfExperience(e) > 0);
   const medical = medicalStatus(data.settings.medicalExpiry, today);
   const row = (label: string, m: PplMeasure) => (
     <Row label={label} have={m.have} need={m.need} display={`${formatHHMM(m.have)} / ${formatHHMM(m.need)}`} ok={m.met} />
@@ -688,17 +689,17 @@ function PplProgressCard({ today }: { today: IsoDate }) {
       </div>
       {row('Flight instruction in total', p.total)}
       {row('Dual instruction', p.dual)}
-      {row('Supervised solo (SPIC)', p.solo)}
+      {row('Supervised solo', p.solo)}
       <Row label="Solo cross-country (estimate)" have={xcMin} need={rule.soloCrossCountryMin} display={`${formatHHMM(xcMin)} / ${formatHHMM(rule.soloCrossCountryMin)}`} ok={xcMin >= rule.soloCrossCountryMin} />
       <p className="hint">
         Simulator: {formatHHMM(p.fstd.logged)} logged, {formatHHMM(p.fstd.counted)} counted (at most {formatHHMM(p.fstd.max)}).
-        Mark your solo flights SPIC on the flight form, or they are not counted. Solo cross-country counts SPIC flights that land somewhere other than where they took off.
+        Log a solo flight as PIC, without DUAL or SPIC (a SPIC flight has an instructor on board, so it is not solo). Solo cross-country counts solo flights that land somewhere other than where they took off, not hours in previous experience records.
       </p>
       <div className="headline" style={{ fontSize: '1rem' }}>{rule.crossCountryKm} km solo cross-country</div>
       <p className="hint">{crossCountryText(best, rule.crossCountryKm, coords.loaded)}</p>
       <div className="headline" style={{ fontSize: '1rem' }}>Before the skill test</div>
       <ul className="hint">
-        <li>First solo: {firstSolo ? formatDate(firstSolo) : 'not yet (log a flight as SPIC)'}</li>
+        <li>First solo: {soloBefore ? 'flown (see Previous experience)' : firstSolo ? formatDate(firstSolo) : 'not yet'}</li>
         <li>Medical certificate: {medical.state === 'not-set' ? 'not entered (add it below)'
           : medical.state === 'expired' ? `expired on ${formatShortDate(medical.expiry!)}`
             : `valid until ${formatShortDate(medical.expiry!)}`}</li>

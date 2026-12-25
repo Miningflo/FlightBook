@@ -21,34 +21,37 @@ describe('PPL(A) hours', () => {
     expect([p.dual.have, p.solo.have, p.total.have]).toEqual([0, 0, 0]);
     expect(p.hoursMet).toBe(false);
   });
-  it('dual comes from DUAL time, solo from SPIC flights', () => {
+  it('dual comes from DUAL time, solo from PIC time flown without an instructor', () => {
     const p = pplProgress({ ...none, flights: [
       flight('2026-03-01', { totalMin: 90, picMin: 0, dualMin: 90 }),
-      flight('2026-03-02', { totalMin: 45, picMin: 45, isSpic: true }),
-      flight('2026-03-03', { totalMin: 60, picMin: 60 }), // PIC but not marked SPIC: counts for nothing
+      flight('2026-03-02', { totalMin: 45, picMin: 45 }),
     ] });
     expect([p.dual.have, p.solo.have, p.total.have]).toEqual([90, 45, 135]);
   });
-  it('does not count dual time twice on a flight that is also marked SPIC', () => {
-    const p = pplProgress({ ...none, flights: [flight('2026-03-01', { totalMin: 60, dualMin: 20, isSpic: true })] });
-    expect([p.dual.have, p.solo.have, p.total.have]).toEqual([20, 40, 60]);
+  it('SPIC and PICUS are not solo: someone else is on board (FCL.010)', () => {
+    const p = pplProgress({ ...none, flights: [flight('2026-03-01', { isSpic: true }), flight('2026-03-02', { isPicus: true })] });
+    expect([p.solo.have, p.total.have]).toEqual([0, 0]);
+  });
+  it('a flight with any dual time is not solo, and its dual time counts once', () => {
+    const p = pplProgress({ ...none, flights: [flight('2026-03-01', { totalMin: 60, picMin: 60, dualMin: 20 })] });
+    expect([p.dual.have, p.solo.have, p.total.have]).toEqual([20, 0, 20]);
   });
   it('simulator time counts only up to the limit', () => {
     const p = pplProgress({ ...none, fstd: [sim(240), sim(180)] });
     expect(p.fstd).toEqual({ logged: 420, counted: 300, max: 300 });
     expect(p.total.have).toBe(300);
   });
-  it('carry-in records count: dual, SPIC and simulator hours', () => {
-    const p = pplProgress({ ...none, experience: [carry({ dualMin: 600, spicMin: 120, fstdMin: 60 })] });
+  it('carry-in records count: dual, unsupervised PIC and simulator hours', () => {
+    const p = pplProgress({ ...none, experience: [carry({ dualMin: 600, picMin: 150, spicMin: 30, fstdMin: 60 })] });
     expect([p.dual.have, p.solo.have, p.fstd.counted, p.total.have]).toEqual([600, 120, 60, 780]);
   });
   it('is met only when dual, solo and total all are', () => {
-    const base = { ...none, experience: [carry({ dualMin: 1500, spicMin: 600 })] };
+    const base = { ...none, experience: [carry({ dualMin: 1500, picMin: 600 })] };
     expect(pplProgress(base).hoursMet).toBe(false); // 35 h in total
     expect(pplProgress({ ...base, fstd: [sim(300)] }).total.have).toBe(2400);
     expect(pplProgress({ ...base, flights: [flight('2026-03-01', { totalMin: 300, picMin: 0, dualMin: 300 })], fstd: [sim(300)] }).hoursMet).toBe(true);
     // 45 h in total but too little solo
-    expect(pplProgress({ ...none, experience: [carry({ dualMin: 2700, spicMin: 0 })] }).hoursMet).toBe(false);
+    expect(pplProgress({ ...none, experience: [carry({ dualMin: 2700 })] }).hoursMet).toBe(false);
   });
 });
 
