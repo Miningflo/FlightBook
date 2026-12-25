@@ -66,7 +66,7 @@ export function DriveCard() {
             if (revoked) setNotice('Disconnected, and Google removed FlightBook\u2019s access.');
             else setStillGranted(true);
           })}>{busy === 'disconnect' ? 'Disconnecting…' : 'Disconnect Google Drive'}</button>
-          <p className="hint">Disconnecting also removes FlightBook’s access to your Google account, so your other devices will need to be allowed again. Google may ask you to sign in once more to do it.</p>
+          <p className="hint">Disconnecting also removes FlightBook’s access to your Google account, so your other devices will need to be allowed again. Google may ask you to sign in once more to do it.{!canEdit && ' The copy of your logbook kept on this device is deleted.'}</p>
         </>
       )}
       {stillGranted && (

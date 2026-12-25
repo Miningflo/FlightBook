@@ -32,6 +32,7 @@ function device(name: string, role: 'master' | 'viewer', o: { enabled?: boolean;
     readPendingChange: async () => settings.pendingChange ?? null,
     clearPendingChange: async (token) => { if (settings.pendingChange === token) settings.pendingChange = null; },
     readViewerCache: async () => cache.v, writeViewerCache: async (e) => { cache.v = e; },
+    clearViewerCache: async () => { delete cache.v; },
     now: () => (clock.t += 1000), isOnline: o.online, debounceMs: 20_000,
   };
   const c = new DriveController(deps);
@@ -138,6 +139,37 @@ describe('master', () => {
       expect(await m.c.disconnect()).toEqual({ revoked });
       expect(m.settings.driveEnabled).toBe(false);
     }
+  });
+});
+
+describe('a viewer that disconnects', () => {
+  const loadedViewer = async () => {
+    const m = device('Phone', 'master', { enabled: true });
+    await m.c.backupNow();
+    const v = device('Laptop', 'viewer', { enabled: true });
+    await v.c.startViewer();
+    expect(v.c.getViewerSnapshot()).not.toBeNull();
+    return v;
+  };
+  it('keeps no copy of the logbook, on screen or stored, also after a restart', async () => {
+    const v = await loadedViewer();
+    const before = v.c.getState().viewerRevision;
+    await v.c.disconnect();
+    expect(v.c.getViewerSnapshot()).toBeNull();
+    expect(v.cache.v).toBeUndefined();
+    expect(v.c.getState().viewer).toEqual({ status: 'needs-signin' });
+    expect(v.c.getState().viewerRevision).toBeGreaterThan(before);
+    await v.c.startViewer();
+    expect(v.c.getViewerSnapshot()).toBeNull();
+    expect(v.c.getState().viewer.status).toBe('needs-signin');
+  });
+  it('is not given the logbook back by a refresh that was still running', async () => {
+    const v = await loadedViewer();
+    const refresh = v.c.refreshViewer(false);
+    await v.c.disconnect();
+    await refresh;
+    expect(v.c.getViewerSnapshot()).toBeNull();
+    expect(v.cache.v).toBeUndefined();
   });
 });
 

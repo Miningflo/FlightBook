@@ -38,5 +38,6 @@ export const drive: DriveController = new DriveController({
   clearPendingChange: (token) => clearPendingChange(db, token),
   readViewerCache: () => db.viewerCache.get('latest'),
   writeViewerCache: async (e) => { await db.viewerCache.put(e); },
+  clearViewerCache: () => db.viewerCache.delete('latest'),
   isOnline: () => navigator.onLine,
 });
