@@ -68,7 +68,9 @@ export class BackupService {
 
   /** Find the backup folder, creating it only when `create` is set (and nobody else has made one). */
   private async folder(opts: DriveOptions, create: boolean): Promise<string | null> {
-    if (this.folderId) return this.folderId;
+    // the folder can be deleted or binned in Drive while the app stays open, so the remembered id is checked
+    if (this.folderId && await this.writer.exists(this.folderId, opts)) return this.folderId;
+    this.folderId = null;
     const found = await this.writer.findFolder(BACKUP_FOLDER_NAME, opts);
     if (found) return (this.folderId = found);
     if (!create) return null;

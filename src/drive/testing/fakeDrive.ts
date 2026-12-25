@@ -85,6 +85,8 @@ export function createFakeDrive(): FakeDrive {
     const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(path);
     if (one) {
       const f = files.get(decodeURIComponent(one[1]!));
+      // metadata is served for a file in the bin too, marked as such, as Drive does
+      if (method === 'GET' && !url.searchParams.get('alt') && f && f.clientId === clientId) return json(200, { trashed: f.trashed });
       if (!f || !mine(f)) return json(404, { error: { message: 'File not found' } });
       if (method === 'GET' && url.searchParams.get('alt') === 'media') return new Response(f.content, { status: 200 });
       if (method === 'DELETE') { files.delete(f.id); return new Response(null, { status: 204 }); }

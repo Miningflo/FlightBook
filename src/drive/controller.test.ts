@@ -142,6 +142,26 @@ describe('master', () => {
   });
 });
 
+describe('a backup folder removed in Drive while the app is open', () => {
+  const folderOf = () => [...drive.files.values()].filter((f) => f.mimeType.includes('folder'));
+  for (const [name, remove] of [
+    ['moved to the bin', () => { for (const f of drive.files.values()) f.trashed = true; }],
+    ['deleted for good', () => { drive.files.clear(); }],
+  ] as const) {
+    it(`${name}: the next backup goes into a new folder`, async () => {
+      const m = device('Phone', 'master', { enabled: true });
+      await m.c.backupNow();
+      const old = folderOf()[0]!.id;
+      remove();
+      await m.c.backupNow();
+      expect(m.c.getState().backup.status).toBe('idle');
+      const fresh = folderOf().filter((f) => !f.trashed);
+      expect(fresh.map((f) => f.id)).not.toContain(old);
+      expect(snapshotsInDrive().filter((f) => !f.trashed).map((f) => f.parents[0])).toEqual([fresh[0]!.id]);
+    });
+  }
+});
+
 describe('a viewer that disconnects', () => {
   const loadedViewer = async () => {
     const m = device('Phone', 'master', { enabled: true });

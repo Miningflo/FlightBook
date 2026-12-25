@@ -74,6 +74,17 @@ export class DriveReader {
     return files[0] ? String(files[0].id) : null;
   }
 
+  /** Whether a file is still there and not in the bin. */
+  async exists(fileId: string, opts: DriveOptions = {}): Promise<boolean> {
+    try {
+      const res = await this.request('GET', `${API}/files/${encodeURIComponent(fileId)}?fields=trashed`, undefined, {}, opts);
+      return ((await res.json()) as { trashed?: boolean }).trashed !== true;
+    } catch (e) {
+      if (e instanceof DriveError && e.status === 404) return false;
+      throw e;
+    }
+  }
+
   /** Every file in the folder, across pages, newest first by creation time. */
   async listFolder(folderId: string, opts: DriveOptions = {}): Promise<DriveFile[]> {
     const out: DriveFile[] = [];
