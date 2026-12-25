@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LogbookDB } from './db';
 import { DexieRepository } from './repository';
-import { applyImport, readBundle } from './importer';
+import { applyImport, importSummary, readBundle, settingsToFill, type ImportResult } from './importer';
+import { defaultSettings } from './db';
 import { emptyForm, formToFlightInput, updateForm, type FlightFormState } from '../domain/flightForm';
 import { toggleRole } from '../domain/roles';
 import { emptyExperience } from '../domain/experience';
@@ -227,5 +228,21 @@ describe('flights saved before route sectors existed', () => {
     expect(fromCsv.flights.identical).toHaveLength(existing.flights.length);
     const fromJson = planImport(snapshotToBundle(parseSnapshot(serializeSnapshot(await snapshotFromDb(a)))).bundle, existing);
     expect(fromJson.flights.conflicts).toHaveLength(0);
+  });
+});
+
+describe('what an import says it did', () => {
+  const nothing = (): ImportResult => ({ written: { flights: 0, fstd: 0, experience: 0 }, replaced: { flights: 0, fstd: 0, experience: 0 }, attachments: 0, settingsApplied: [] });
+
+  it('names the licence details it filled in, and only then', () => {
+    expect(importSummary({ ...nothing(), written: { flights: 2, fstd: 1, experience: 0 } })).toBe('Imported 3 new records. Nothing else was changed.');
+    expect(importSummary({ ...nothing(), settingsApplied: ['pilotName', 'medicalExpiry'] }))
+      .toBe('Imported 0 new records. Also filled in, where you had nothing: your name, medical expiry date.');
+  });
+  it('knows before importing which details are still empty', () => {
+    const incoming = { pilotName: 'A Pilot', licenceNumber: 'X-1', irExpiry: null };
+    expect(settingsToFill(defaultSettings(), incoming).filled).toEqual(['pilotName', 'licenceNumber']);
+    expect(settingsToFill({ ...defaultSettings(), pilotName: 'Kept' }, incoming).patch).toEqual({ licenceNumber: 'X-1' });
+    expect(settingsToFill({ ...defaultSettings(), pilotName: 'Kept', licenceNumber: 'Kept' }, incoming).filled).toEqual([]);
   });
 });

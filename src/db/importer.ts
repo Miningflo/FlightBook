@@ -35,6 +35,43 @@ export interface ImportResult {
 export const importChanged = ({ written: w, replaced: r, attachments, settingsApplied }: ImportResult): boolean =>
   w.flights + w.fstd + w.experience + r.flights + r.fstd + r.experience + attachments + settingsApplied.length > 0;
 
+/** The licence details a backup would add: only values that are still empty here, never an overwrite. */
+export function settingsToFill(cur: Settings, incoming: NonNullable<ImportExtras['settings']>): { patch: Partial<Settings>; filled: string[] } {
+  const patch: Partial<Settings> = {};
+  const filled: string[] = [];
+  if (incoming.pilotName && !cur.pilotName) { patch.pilotName = incoming.pilotName; filled.push('pilotName'); }
+  if (incoming.licenceNumber && !cur.licenceNumber) { patch.licenceNumber = incoming.licenceNumber; filled.push('licenceNumber'); }
+  if (incoming.address && !cur.address) { patch.address = incoming.address; filled.push('address'); }
+  if (incoming.sepLandExpiry && !cur.sepLandExpiry) { patch.sepLandExpiry = incoming.sepLandExpiry; filled.push('sepLandExpiry'); }
+  if (incoming.irExpiry && !cur.irExpiry) { patch.irExpiry = incoming.irExpiry; filled.push('irExpiry'); }
+  if (incoming.medicalExpiry && !cur.medicalExpiry) { patch.medicalExpiry = incoming.medicalExpiry; patch.medicalClass = incoming.medicalClass ?? null; filled.push('medicalExpiry'); }
+  if (incoming.languageExpiry && !cur.languageExpiry) { patch.languageExpiry = incoming.languageExpiry; filled.push('languageExpiry'); }
+  if (incoming.languageLevel && !cur.languageLevel) { patch.languageLevel = incoming.languageLevel; filled.push('languageLevel'); }
+  if (incoming.typeRatings?.length && !cur.typeRatings?.length) { patch.typeRatings = incoming.typeRatings; filled.push('typeRatings'); }
+  const missing = Object.entries(incoming.classExpiry ?? {}).filter(([k, v]) => v && !cur.classExpiry?.[k as ClassRating]);
+  if (missing.length > 0) { patch.classExpiry = { ...cur.classExpiry, ...Object.fromEntries(missing) }; filled.push('classExpiry'); }
+  return { patch, filled };
+}
+
+const SETTING_NAMES: Record<string, string> = {
+  pilotName: 'your name', licenceNumber: 'licence number', address: 'address', sepLandExpiry: 'SEP (land) expiry date',
+  classExpiry: 'class rating expiry dates', irExpiry: 'instrument rating expiry date', medicalExpiry: 'medical expiry date',
+  languageLevel: 'language level', languageExpiry: 'language endorsement expiry date', typeRatings: 'type ratings',
+};
+
+/** "your name, licence number" for the keys in `ImportResult.settingsApplied`. */
+export const settingNames = (keys: string[]): string => keys.map((k) => SETTING_NAMES[k] ?? k).join(', ');
+
+/** What to tell the user once an import is done. */
+export function importSummary({ written: w, replaced: r, attachments, settingsApplied }: ImportResult): string {
+  const added = w.flights + w.fstd + w.experience;
+  const replaced = r.flights + r.fstd + r.experience;
+  const records = `Imported ${added} new record${added === 1 ? '' : 's'}${replaced > 0 ? `, replaced ${replaced}` : ''}${attachments > 0 ? `, added ${attachments} attachment${attachments === 1 ? '' : 's'}` : ''}.`;
+  return settingsApplied.length > 0
+    ? `${records} Also filled in, where you had nothing: ${settingNames(settingsApplied)}.`
+    : `${records} Nothing else was changed.`;
+}
+
 /**
  * Apply a plan in ONE transaction: either every record is written or none is.
  * - Aircraft are matched by registration and people by name; missing ones are created.
@@ -96,19 +133,9 @@ export async function applyImport(db: LogbookDB, plan: ImportPlan, policy: Confl
     if (extras.settings) {
       const cur = (await db.settings.get('main')) as Settings | undefined;
       if (cur) {
-        const patch: Partial<Settings> = {};
-        if (extras.settings.pilotName && !cur.pilotName) { patch.pilotName = extras.settings.pilotName; result.settingsApplied.push('pilotName'); }
-        if (extras.settings.licenceNumber && !cur.licenceNumber) { patch.licenceNumber = extras.settings.licenceNumber; result.settingsApplied.push('licenceNumber'); }
-        if (extras.settings.address && !cur.address) { patch.address = extras.settings.address; result.settingsApplied.push('address'); }
-        if (extras.settings.sepLandExpiry && !cur.sepLandExpiry) { patch.sepLandExpiry = extras.settings.sepLandExpiry; result.settingsApplied.push('sepLandExpiry'); }
-        if (extras.settings.irExpiry && !cur.irExpiry) { patch.irExpiry = extras.settings.irExpiry; result.settingsApplied.push('irExpiry'); }
-        if (extras.settings.medicalExpiry && !cur.medicalExpiry) { patch.medicalExpiry = extras.settings.medicalExpiry; patch.medicalClass = extras.settings.medicalClass ?? null; result.settingsApplied.push('medicalExpiry'); }
-        if (extras.settings.languageExpiry && !cur.languageExpiry) { patch.languageExpiry = extras.settings.languageExpiry; result.settingsApplied.push('languageExpiry'); }
-        if (extras.settings.languageLevel && !cur.languageLevel) { patch.languageLevel = extras.settings.languageLevel; result.settingsApplied.push('languageLevel'); }
-        if (extras.settings.typeRatings?.length && !cur.typeRatings?.length) { patch.typeRatings = extras.settings.typeRatings; result.settingsApplied.push('typeRatings'); }
-        const missing = Object.entries(extras.settings.classExpiry ?? {}).filter(([k, v]) => v && !cur.classExpiry?.[k as ClassRating]);
-        if (missing.length > 0) { patch.classExpiry = { ...cur.classExpiry, ...Object.fromEntries(missing) }; result.settingsApplied.push('classExpiry'); }
-        if (Object.keys(patch).length > 0) await db.settings.put({ ...cur, ...patch });
+        const { patch, filled } = settingsToFill(cur, extras.settings);
+        result.settingsApplied = filled;
+        if (filled.length > 0) await db.settings.put({ ...cur, ...patch });
       }
     }
     if (importChanged(result)) await markChanged(db);

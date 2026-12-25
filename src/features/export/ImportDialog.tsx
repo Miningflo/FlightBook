@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../AppContext';
-import type { ImportExtras } from '../../db/importer';
+import { type ImportExtras, importSummary, settingNames, settingsToFill } from '../../db/importer';
 import { type ConflictPolicy, type ImportPlan, type KindPlan, countKind, writeCount } from '../../domain/importPlan';
 
 export interface PendingImport {
@@ -41,7 +41,7 @@ function KindSummary({ label, plan }: { label: string; plan: KindPlan<{ id: stri
 }
 
 export function ImportDialog({ pending, onClose, onDone }: { pending: PendingImport; onClose: () => void; onDone: (message: string) => void }) {
-  const { portability, reload } = useApp();
+  const { data, portability, reload } = useApp();
   const ref = useRef<HTMLDialogElement>(null);
   const [policy, setPolicy] = useState<ConflictPolicy>('skip');
   const [skipInvalid, setSkipInvalid] = useState(false);
@@ -53,6 +53,8 @@ export function ImportDialog({ pending, onClose, onDone }: { pending: PendingImp
   const writes = writeCount(plan, policy);
   const conflicts = plan.flights.conflicts.length + plan.fstd.conflicts.length + plan.experience.conflicts.length;
   const blocked = errors.length > 0 && !skipInvalid;
+  const fills = pending.extras.settings ? settingsToFill(data.settings, pending.extras.settings).filled : [];
+  const attachments = pending.extras.attachments?.length ?? 0;
   const sample = [...plan.flights.conflicts.map((c) => ({ label: `Flight ${c.incoming.date} ${c.incoming.registration}`, a: c.existing, b: c.incoming })),
     ...plan.fstd.conflicts.map((c) => ({ label: `Simulator ${c.incoming.date}`, a: c.existing, b: c.incoming })),
     ...plan.experience.conflicts.map((c) => ({ label: `Experience "${c.incoming.source}"`, a: c.existing, b: c.incoming }))].slice(0, 4);
@@ -62,9 +64,7 @@ export function ImportDialog({ pending, onClose, onDone }: { pending: PendingImp
     try {
       const r = await portability.apply(plan, policy, pending.extras);
       await reload();
-      const added = r.written.flights + r.written.fstd + r.written.experience;
-      const replaced = r.replaced.flights + r.replaced.fstd + r.replaced.experience;
-      onDone(`Imported ${added} new record${added === 1 ? '' : 's'}${replaced > 0 ? `, replaced ${replaced}` : ''}. Nothing else was changed.`);
+      onDone(importSummary(r));
     } catch (e) {
       setError(`Nothing was imported (the whole import was cancelled): ${e instanceof Error ? e.message : String(e)}`);
       setWorking(false);
@@ -78,7 +78,8 @@ export function ImportDialog({ pending, onClose, onDone }: { pending: PendingImp
       <KindSummary label={KIND_LABEL.flights} plan={plan.flights} />
       <KindSummary label={KIND_LABEL.fstd} plan={plan.fstd} />
       <KindSummary label={KIND_LABEL.experience} plan={plan.experience} />
-      {writes === 0 && conflicts === 0 && errors.length === 0 && <p>Everything in this file is already in your logbook. Nothing to import.</p>}
+      {writes === 0 && conflicts === 0 && errors.length === 0 && <p>Every record in this file is already in your logbook.{fills.length === 0 && ' Nothing to import.'}</p>}
+      {fills.length > 0 && <p className="hint">This also fills in, where you have nothing yet: {settingNames(fills)}.</p>}
 
       {conflicts > 0 && (
         <div className="sub-form">
@@ -103,8 +104,9 @@ export function ImportDialog({ pending, onClose, onDone }: { pending: PendingImp
 
       <div className="actions">
         <button type="button" className="btn text" onClick={onClose} disabled={working}>Cancel</button>
-        <button type="button" className="btn filled" disabled={working || blocked || (writes === 0 && !pending.extras.settings)} onClick={() => void apply()}>
-          {working ? 'Importing…' : writes === 0 ? 'Nothing to import' : `Import ${writes} record${writes === 1 ? '' : 's'}`}
+        <button type="button" className="btn filled" disabled={working || blocked || (writes === 0 && fills.length === 0 && attachments === 0)} onClick={() => void apply()}>
+          {working ? 'Importing…' : writes > 0 ? `Import ${writes} record${writes === 1 ? '' : 's'}`
+            : fills.length > 0 ? 'Fill in these details' : attachments > 0 ? 'Restore attachments' : 'Nothing to import'}
         </button>
       </div>
     </dialog>
