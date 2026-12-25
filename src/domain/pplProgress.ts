@@ -1,6 +1,8 @@
 import type { Flight, FstdSession, Minutes, PreviousExperience } from './types';
 import { DEFAULT_RULES, type PplRule } from './rules';
 import { classExpiryOf } from './currency';
+import { countsForPpl, soloMinutesOf, soloMinutesOfExperience } from './pplSolo';
+import { soloCrossCountryMin } from './pplCrossCountry';
 
 export interface PplMeasure {
   /** Minutes logged towards this requirement. */
@@ -14,25 +16,13 @@ export interface PplProgress {
   solo: PplMeasure;
   /** Dual + solo + the simulator time that may be counted, against the 45 hours. */
   total: PplMeasure;
+  /** Solo flights that land somewhere else, against the 5 hours; an estimate (see pplCrossCountry). */
+  crossCountry: PplMeasure;
   /** All simulator time logged, and the part of it that counts towards `total`. */
   fstd: { logged: Minutes; counted: Minutes; max: Minutes };
-  /** Every hours requirement above is met (the solo cross-country and the exams are not part of this). */
+  /** Every hours requirement above is met (the 270 km flight and the exams are not part of this). */
   hoursMet: boolean;
 }
-
-/**
- * Solo time on one flight: "flight time during which a student pilot is the sole occupant of an aircraft"
- * (FCL.010). The logbook holds no list of occupants, so it is read from the pilot function: PIC time with no
- * instructor on board. That rules out DUAL, and also SPIC, which FCL.010 defines as acting as PIC "on a flight
- * with an instructor" who only observes, and PICUS, where the supervising captain is on board.
- */
-export function soloMinutesOf(f: Flight): Minutes {
-  if (f.isSpic || f.isPicus || f.dualMin > 0 || f.instMin > 0 || f.copiMin > 0) return 0;
-  return Math.min(f.picMin, f.totalMin);
-}
-
-/** Solo time within a carry-in record: its PIC time less the supervised PIC time, which is logged as PIC too. */
-export const soloMinutesOfExperience = (e: PreviousExperience): Minutes => Math.max(0, e.picMin - e.spicMin - e.picusMin - e.instMin);
 
 const measure = (have: Minutes, need: Minutes): PplMeasure => ({ have, need, met: have >= need });
 
@@ -49,6 +39,7 @@ export function pplProgress(
   let solo = 0;
   let fstd = 0;
   for (const f of input.flights) {
+    if (!countsForPpl(f)) continue;
     dual += f.dualMin;
     solo += soloMinutesOf(f);
   }
@@ -63,10 +54,11 @@ export function pplProgress(
     dual: measure(dual, rule.dualMin),
     solo: measure(solo, rule.soloMin),
     total: measure(dual + solo + counted, rule.totalMin),
+    crossCountry: measure(soloCrossCountryMin(input.flights), rule.soloCrossCountryMin),
     fstd: { logged: fstd, counted, max: rule.fstdMaxMin },
     hoursMet: false,
   };
-  out.hoursMet = out.dual.met && out.solo.met && out.total.met;
+  out.hoursMet = out.dual.met && out.solo.met && out.total.met && out.crossCountry.met;
   return out;
 }
 

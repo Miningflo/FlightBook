@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../../AppContext';
 import { CLASS_RATING_LABELS, MEDICAL_CLASS_LABELS, type ClassRating, type Flight, type IsoDate, type MedicalClass, type TypeRating } from '../../domain/types';
 import { byClass, type ProficiencyCheck, type RollingCheck, type RollingCurrency, type SectorProgress, type SepCheck, type ValidityCheck, classExpiryOf, classExpiryPatch, currencyClasses, irStatus, isExperienceClass, languageStatus, medicalStatus, nightCurrency, nightExemptByIr, routeSectors, passengerCurrency, proficiencyCheckStatus, sepRevalidation, typeRatingStatus, typeRouteSectors, unassignedTypeFlights, byType } from '../../domain/currency';
-import { pplProgress, showPplProgress, soloMinutesOf, soloMinutesOfExperience, type PplMeasure } from '../../domain/pplProgress';
-import { bestCrossCountry, soloChains, soloCrossCountryMin, type CrossCountryCandidate } from '../../domain/pplCrossCountry';
+import { pplProgress, showPplProgress, type PplMeasure } from '../../domain/pplProgress';
+import { soloMinutesOf, soloMinutesOfExperience } from '../../domain/pplSolo';
+import { bestCrossCountry, soloChains, type CrossCountryCandidate } from '../../domain/pplCrossCountry';
 import type { LatLon } from '../../domain/geo';
 import { DEFAULT_RULES, type RenewalRule, type RollingRule, type RuleSource } from '../../domain/rules';
 import { addDays, checkDate, formatHHMM, isValidIsoDate } from '../../domain/time';
@@ -23,7 +24,7 @@ function RulesNote({ rule, extra, title = 'How this is calculated' }: { rule: Ru
       <div>{rule.reference}</div>
       {extra}
       <ul>{rule.todo.map((t) => <li key={t}>{t}</li>)}</ul>
-      {!rule.verified && <p>These figures come from memory of the regulation and have not been confirmed against the current EASA text. Check them before relying on this screen.</p>}
+      {!rule.verified && <p>This has not been confirmed against the current EASA text. Check it before relying on this screen.</p>}
     </details>
   );
 }
@@ -645,7 +646,6 @@ function TypeRatingsCard({ today, cls }: { today: IsoDate; cls: ClassRating }) {
   );
 }
 
-/** `cls` comes from the address (#/currency/OTHER), so coming back from a flight lands on the same chip. */
 /** What the best chain of solo flights says about the 270 km cross-country, in words. */
 function crossCountryText(c: CrossCountryCandidate | null, km: number, airportsLoaded: boolean): string {
   if (!c) return `No chain of solo flights found yet. Fly from your base to two other aerodromes and log each leg as PIC.`;
@@ -665,7 +665,6 @@ function PplProgressCard({ today }: { today: IsoDate }) {
   const { data, airports } = useApp();
   const rule = DEFAULT_RULES.ppl;
   const p = useMemo(() => pplProgress({ flights: data.flights, fstd: data.fstd, experience: data.previousExperience }, rule), [data.flights, data.fstd, data.previousExperience, rule]);
-  const xcMin = useMemo(() => soloCrossCountryMin(data.flights), [data.flights]);
   // coordinates only for the places on solo chains: that is all the length of a cross-country needs
   const codes = useMemo(() => [...new Set(soloChains(data.flights).flatMap((c) => c.places))], [data.flights]);
   const [coords, setCoords] = useState<{ found: ReadonlyMap<string, LatLon>; loaded: boolean }>({ found: new Map(), loaded: false });
@@ -690,10 +689,10 @@ function PplProgressCard({ today }: { today: IsoDate }) {
       {row('Flight instruction in total', p.total)}
       {row('Dual instruction', p.dual)}
       {row('Supervised solo', p.solo)}
-      <Row label="Solo cross-country (estimate)" have={xcMin} need={rule.soloCrossCountryMin} display={`${formatHHMM(xcMin)} / ${formatHHMM(rule.soloCrossCountryMin)}`} ok={xcMin >= rule.soloCrossCountryMin} />
+      {row('Solo cross-country (estimate)', p.crossCountry)}
       <p className="hint">
         Simulator: {formatHHMM(p.fstd.logged)} logged, {formatHHMM(p.fstd.counted)} counted (at most {formatHHMM(p.fstd.max)}).
-        Log a solo flight as PIC, without DUAL or SPIC (a SPIC flight has an instructor on board, so it is not solo). Solo cross-country counts solo flights that land somewhere other than where they took off, not hours in previous experience records.
+        Log a solo flight as PIC, without DUAL or SPIC (a SPIC flight has an instructor on board, so it is not solo). Solo cross-country counts solo flights that land somewhere other than where they took off, not hours in previous experience records. Flights of class Other are not counted.
       </p>
       <div className="headline" style={{ fontSize: '1rem' }}>{rule.crossCountryKm} km solo cross-country</div>
       <p className="hint">{crossCountryText(best, rule.crossCountryKm, coords.loaded)}</p>
@@ -712,6 +711,7 @@ function PplProgressCard({ today }: { today: IsoDate }) {
   );
 }
 
+/** `cls` comes from the address (#/currency/OTHER), so coming back from a flight lands on the same chip. */
 export function CurrencyScreen({ cls: routeCls }: { cls?: ClassRating }) {
   const { data, go } = useApp();
   // the later of the local and UTC date, so nothing reads as valid past its expiry (see checkDate)

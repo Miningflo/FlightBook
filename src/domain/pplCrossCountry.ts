@@ -1,13 +1,15 @@
 import type { Flight, IsoDate, Minutes } from './types';
 import { distanceKm, type LatLon } from './geo';
 import { DEFAULT_RULES, type PplRule } from './rules';
-import { soloMinutesOf } from './pplProgress';
+import { soloMinutesOf } from './pplSolo';
 
 /**
  * Solo cross-country for the PPL(A) (FCL.210.A(a)(2)). One logged flight is one take-off to one full-stop
  * landing, so a cross-country with two full-stop landings is two or more flights in a row. Nothing in the
- * logbook links them, so they are found: consecutive solo flights, each leaving from where the last
- * one landed, with no other flight in between. The result is a suggestion for the student and the
+ * logbook links them, so they are found: consecutive solo flights on one date (UTC), each leaving from where
+ * the last one landed, with no other flight in between. Landing back where the first one left from ends it,
+ * so that two separate trips are never added together. The regulation does not say where a cross-country
+ * ends; this is the app's choice. The result is a suggestion for the student and the
  * instructor to confirm, never a verdict: the rule does not say whether the 270 km is the route flown or
  * the straight line, so the route (the sum of the legs, airport to airport) is used and `rule.todo` says so.
  */
@@ -33,7 +35,7 @@ export interface SoloChain {
   date: IsoDate;
 }
 
-/** Runs of at least two consecutive solo flights that continue from where the last one landed. */
+/** Runs of at least two consecutive solo flights of one day that continue from where the last one landed. */
 export function soloChains(flights: readonly Flight[]): SoloChain[] {
   const sorted = [...flights].sort((a, b) => a.depTimeUtc - b.depTimeUtc || a.createdAt - b.createdAt);
   const chains: SoloChain[] = [];
@@ -49,8 +51,9 @@ export function soloChains(flights: readonly Flight[]): SoloChain[] {
     const dep = code(f.depPlace); const arr = code(f.arrPlace);
     if (soloMinutesOf(f) === 0 || !dep || !arr) { close(); continue; }
     const last = run[run.length - 1];
-    if (last && code(last.arrPlace) !== dep) close();
+    if (last && (code(last.arrPlace) !== dep || last.date !== f.date)) close();
     run.push(f);
+    if (arr === code(run[0]!.depPlace)) close(); // back where it started
   }
   close();
   return chains;

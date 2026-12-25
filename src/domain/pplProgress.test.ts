@@ -36,6 +36,14 @@ describe('PPL(A) hours', () => {
     const p = pplProgress({ ...none, flights: [flight('2026-03-01', { totalMin: 60, picMin: 60, dualMin: 20 })] });
     expect([p.dual.have, p.solo.have, p.total.have]).toEqual([20, 0, 20]);
   });
+  it('flights of class Other count for nothing: they need not be in an aeroplane or TMG', () => {
+    const p = pplProgress({ ...none, flights: [
+      flight('2026-03-01', { aircraftClass: 'OTHER', totalMin: 600, picMin: 600 }),
+      flight('2026-03-02', { aircraftClass: 'OTHER', totalMin: 600, picMin: 0, dualMin: 600 }),
+      flight('2026-03-03', { aircraftClass: 'TMG', totalMin: 60, picMin: 60 }),
+    ] });
+    expect([p.dual.have, p.solo.have, p.crossCountry.have, p.total.have]).toEqual([0, 60, 60, 60]);
+  });
   it('simulator time counts only up to the limit', () => {
     const p = pplProgress({ ...none, fstd: [sim(240), sim(180)] });
     expect(p.fstd).toEqual({ logged: 420, counted: 300, max: 300 });
@@ -49,7 +57,11 @@ describe('PPL(A) hours', () => {
     const base = { ...none, experience: [carry({ dualMin: 1500, picMin: 600 })] };
     expect(pplProgress(base).hoursMet).toBe(false); // 35 h in total
     expect(pplProgress({ ...base, fstd: [sim(300)] }).total.have).toBe(2400);
-    expect(pplProgress({ ...base, flights: [flight('2026-03-01', { totalMin: 300, picMin: 0, dualMin: 300 })], fstd: [sim(300)] }).hoursMet).toBe(true);
+    const dual = flight('2026-03-01', { totalMin: 300, picMin: 0, dualMin: 300 });
+    // the 45, 25 and 10 hours are there, but no solo cross-country is
+    expect(pplProgress({ ...base, flights: [dual], fstd: [sim(300)] }).hoursMet).toBe(false);
+    const away = flight('2026-03-02', { totalMin: 300, picMin: 300, depPlace: 'EBAW', arrPlace: 'EBOS' });
+    expect(pplProgress({ ...base, flights: [dual, away], fstd: [sim(300)] }).hoursMet).toBe(true);
     // 45 h in total but too little solo
     expect(pplProgress({ ...none, experience: [carry({ dualMin: 2700 })] }).hoursMet).toBe(false);
   });

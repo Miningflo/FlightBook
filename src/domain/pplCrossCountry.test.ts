@@ -51,6 +51,27 @@ describe('chains of solo flights', () => {
   });
 });
 
+describe('where one cross-country ends', () => {
+  it('two trips on different days are not added together', () => {
+    const c = soloChains([leg('2026-03-01', 'EBAW', 'EBLG'), leg('2026-03-01', 'EBLG', 'EBAW'), leg('2026-03-08', 'EBAW', 'EBKT'), leg('2026-03-08', 'EBKT', 'EBAW')]);
+    expect(c.map((x) => x.places.join('-'))).toEqual(['EBAW-EBLG-EBAW', 'EBAW-EBKT-EBAW']);
+  });
+  it('nor two trips on one day: landing back at the start ends it', () => {
+    const c = soloChains([leg('2026-03-01', 'EBAW', 'EBLG'), leg('2026-03-01', 'EBLG', 'EBAW'), leg('2026-03-01', 'EBAW', 'EBKT'), leg('2026-03-01', 'EBKT', 'EBAW')]);
+    expect(c).toHaveLength(2);
+    expect(bestCrossCountry(c.flatMap((x) => x.flights), COORDS)!.verdict).toBe('too-few-landings');
+  });
+  it('a night between two legs breaks it', () => {
+    expect(soloChains([leg('2026-03-01', 'EBAW', 'EBKT'), leg('2026-03-02', 'EBKT', 'EBOS')])).toEqual([]);
+  });
+  it('circuits before the trip are not part of it', () => {
+    const [c, ...rest] = soloChains([leg('2026-03-01', 'EBAW', 'EBAW'), leg('2026-03-01', 'EBAW', 'EBAW'), leg('2026-03-01', 'EBAW', 'EBLG'), leg('2026-03-01', 'EBLG', 'EBOS'), leg('2026-03-01', 'EBOS', 'EBAW')]);
+    expect(rest).toEqual([]);
+    expect(c!.places).toEqual(['EBAW', 'EBLG', 'EBOS', 'EBAW']);
+    expect(assessChain(c!, COORDS).verdict).toBe('qualifies');
+  });
+});
+
 describe('does a chain qualify', () => {
   const trip = (...p: string[]) => p.slice(1).map((arr, i) => leg('2026-03-01', p[i]!, arr));
   it('long enough, two other aerodromes: yes', () => {
