@@ -22,7 +22,7 @@
 <body>
 <p><a href="./">&larr; Back to FlightBook</a></p>
 <h1>FlightBook privacy policy</h1>
-<p>Last updated: 27 November 2026</p>
+<p>Last updated: 25 December 2026</p>
 
 <p>FlightBook is a personal pilot logbook that runs entirely in your browser. It has no server of its own:
 the developer does not receive, store or see your logbook or any other data about you.</p>
@@ -30,8 +30,10 @@ the developer does not receive, store or see your logbook or any other data abou
 <div class="note">
 <p><strong>In short.</strong> Your logbook never leaves your device unless you export it or connect your own
 Google Drive. Nothing is sent to the developer, ever. There is no analytics, no tracking and no advertising.
-The app contacts three outside services, all of them optional or on your explicit action, and each one only
-ever learns your IP address and (for photos) an aircraft registration &mdash; never a logbook entry.</p>
+Besides the host it is loaded from, the app contacts a few outside services. The photo services (on unless you
+switch them off) and the airport data host learn your IP address and, for photos, an aircraft registration
+&mdash; never a logbook entry. Google receives your logbook only if you connect your own Google Drive, to keep
+backups there.</p>
 </div>
 
 <h2>Data stored on your device</h2>
@@ -51,7 +53,8 @@ ever learns your IP address and (for photos) an aircraft registration &mdash; ne
   <li><strong>People you log:</strong> the names of the pilots in command and instructors you fly with
     (see <a href="#others">Other people in your logbook</a>).</li>
   <li><strong>Settings and caches:</strong> app settings, the airport database if you import one, and cached
-    aircraft photo metadata. On a read-only viewer device, the last Google Drive snapshot you loaded.</li>
+    aircraft photo metadata. On a read-only viewer device, the last Google Drive snapshot you loaded, until you
+    disconnect Google Drive there.</li>
 </ul>
 <p>This data stays on your device until you delete it. Clearing the site's data in your browser, or
 uninstalling the app, deletes all of it. There is no copy anywhere else unless you made one.</p>
@@ -112,8 +115,8 @@ including the Limited Use requirements.</p>
     <td>Yes &mdash; don't connect Drive; the app works fully offline without it</td>
   </tr>
 </table>
-<p>These services receive the usual technical information of any web request (such as your IP address) under
-their own privacy policies. <strong>No logbook entries are ever sent to them.</strong></p>
+<p>Aircraft photo lookups are on by default. These services receive the usual technical information of any web request (such as your IP address) under
+their own privacy policies. <strong>No logbook entries are sent to the photo services or the airport data host.</strong></p>
 <p>Alerts for currency and class ratings are generated on your device by the app itself. They do not use a push
 service: nothing about them is sent anywhere.</p>
 
@@ -128,10 +131,11 @@ Your logbook itself is only transferred if you choose to connect Google Drive.</
 
 <h2>Legal basis</h2>
 <p>For the limited processing that happens when you load the app (your browser's request reaching the host),
-the basis is the legitimate interest in delivering the page you asked for. Everything beyond that &mdash;
-connecting Google Drive, looking up aircraft photos, importing the airport database, enabling notifications
-&mdash; happens only on a choice you make and can withdraw at any time, in the app's settings or your
-browser's. Your logbook content is not processed by the developer on any basis, because it is never received.</p>
+the basis is the legitimate interest in delivering the page you asked for. Looking up aircraft photos is on by
+default, on the basis of the legitimate interest in showing you the aircraft you logged; you can object by turning
+off <em>Settings &rarr; Look up aircraft photos online</em>. Everything else &mdash; connecting Google Drive,
+importing the airport database, enabling notifications &mdash; happens only on a choice you make and can withdraw
+at any time, in the app's settings or your browser's. Your logbook content is not processed by the developer on any basis, because it is never received.</p>
 
 <h2>Your rights</h2>
 <p>Because the data is on your device and the developer never receives it, you exercise most data-protection
