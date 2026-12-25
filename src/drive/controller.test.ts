@@ -183,6 +183,25 @@ describe('a viewer that disconnects', () => {
     expect(v.c.getViewerSnapshot()).toBeNull();
     expect(v.c.getState().viewer.status).toBe('needs-signin');
   });
+  it('is not given the logbook back by a Refresh tapped while Google is still being asked', async () => {
+    const v = await loadedViewer();
+    let answer!: () => void;
+    Object.assign(v.tokens, { revoke: () => new Promise<boolean>((resolve) => { answer = () => resolve(true); }) });
+    const disconnect = v.c.disconnect();
+    const refresh = v.c.refreshViewer(true);
+    answer();
+    await Promise.all([disconnect, refresh]);
+    expect(v.c.getViewerSnapshot()).toBeNull();
+    expect(v.cache.v).toBeUndefined();
+  });
+  it('loses a copy that an earlier version left behind', async () => {
+    const v = await loadedViewer();
+    v.settings.driveEnabled = false; // the old Disconnect only switched this off
+    await v.c.startViewer();
+    expect(v.c.getViewerSnapshot()).toBeNull();
+    expect(v.cache.v).toBeUndefined();
+    expect(v.c.getState().viewer.status).toBe('needs-signin');
+  });
   it('is not given the logbook back by a refresh that was still running', async () => {
     const v = await loadedViewer();
     const refresh = v.c.refreshViewer(false);

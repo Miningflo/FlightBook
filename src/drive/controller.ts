@@ -56,6 +56,7 @@ export class DriveController {
   private viewerService: ViewerService | null = null;
   /** Bumped on disconnect, so a load still under way cannot bring the logbook back afterwards. */
   private connection = 0;
+  private disconnecting = false;
 
   constructor(private readonly d: ControllerDeps) {
     const s = d.getSettings();
@@ -119,15 +120,22 @@ export class DriveController {
    */
   async disconnect(): Promise<{ revoked: boolean }> {
     let revoked = false;
+    // Loads already under way are ignored (connection), and none can start while Google is being asked
+    // (disconnecting), which can take as long as a sign-in window stays open.
     this.connection++;
-    try { revoked = (await this.d.tokens.revoke?.()) ?? false; } catch { /* the local forget below must still happen */ }
-    this.d.tokens.invalidate();
-    this.backupService = null;
-    await this.d.updateSettings({ driveEnabled: false });
-    this.scheduler.clearNotMaster();
-    this.loaded = null;
-    this.set({ viewer: { status: this.d.getSettings().isMaster ? 'idle' : 'needs-signin' }, viewerRevision: this.state.viewerRevision + 1, enabled: false });
-    await this.d.clearViewerCache();
+    this.disconnecting = true;
+    try {
+      try { revoked = (await this.d.tokens.revoke?.()) ?? false; } catch { /* the local forget below must still happen */ }
+      this.d.tokens.invalidate();
+      this.backupService = null;
+      await this.d.updateSettings({ driveEnabled: false });
+      this.scheduler.clearNotMaster();
+      this.loaded = null;
+      this.set({ viewer: { status: this.d.getSettings().isMaster ? 'idle' : 'needs-signin' }, viewerRevision: this.state.viewerRevision + 1, enabled: false });
+      await this.d.clearViewerCache();
+    } finally {
+      this.disconnecting = false;
+    }
     return { revoked };
   }
 
@@ -170,6 +178,13 @@ export class DriveController {
   /** Show the cached snapshot at once, then refresh in the background (silently if possible). */
   async startViewer(): Promise<void> {
     if (!this.d.configured) return;
+    if (!this.d.getSettings().driveEnabled) {
+      // Not connected, so no copy should be here: one left by an earlier version's Disconnect is removed.
+      this.loaded = null;
+      this.set({ viewer: { status: 'needs-signin' }, viewerRevision: this.state.viewerRevision + 1 });
+      await this.d.clearViewerCache();
+      return;
+    }
     this.set({ viewer: { status: 'loading' } });
     const connection = this.connection;
     const cached = await this.d.readViewerCache();
@@ -179,13 +194,12 @@ export class DriveController {
         this.adopt(parseSnapshot(cached.text), { id: cached.driveFileId, name: cached.fileName, createdTime: cached.createdTime }, cached.loadedAt, 'ready');
       } catch { /* a damaged cache is ignored; the download below replaces it */ }
     }
-    if (this.d.getSettings().driveEnabled) await this.refreshViewer(false);
-    else if (!this.loaded) this.set({ viewer: { status: 'needs-signin' } });
+    await this.refreshViewer(false);
   }
 
   /** Load the newest snapshot. `interactive` is true when the user tapped Refresh or Connect. */
   async refreshViewer(interactive: boolean): Promise<void> {
-    if (!this.d.configured) return;
+    if (!this.d.configured || this.disconnecting) return;
     const connection = this.connection;
     const keep = this.state.viewer.info ? this.state.viewer : null;
     this.set({ viewer: { ...keep, status: 'loading' } });

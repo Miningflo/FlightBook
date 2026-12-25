@@ -19,6 +19,13 @@ export async function readBundle(db: LogbookDB): Promise<ImportBundle> {
 export const attachmentRecords = (list: SnapshotAttachment[]): Attachment[] =>
   list.map(({ data, ...a }) => ({ ...a, blob: new Blob([base64ToBytes(data) as BlobPart], { type: a.mime }) }));
 
+/** How many of these an import would still add: not stored yet, and belonging to a flight that is there. */
+export async function missingAttachments(db: LogbookDB, list: Attachment[]): Promise<number> {
+  let n = 0;
+  for (const a of list) if (!(await db.attachments.get(a.id)) && (await db.flights.get(a.flightId))) n++;
+  return n;
+}
+
 export interface ImportExtras {
   attachments?: Attachment[];
   settings?: { pilotName?: string; licenceNumber?: string; address?: string; sepLandExpiry?: string | null; classExpiry?: Partial<Record<ClassRating, IsoDate>>; irExpiry?: IsoDate | null; medicalClass?: MedicalClass | null; medicalExpiry?: IsoDate | null; languageLevel?: 4 | 5 | 6 | null; languageExpiry?: IsoDate | null; typeRatings?: TypeRating[] };

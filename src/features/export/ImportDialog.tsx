@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../AppContext';
-import { type ImportExtras, importSummary, settingNames, settingsToFill } from '../../db/importer';
+import { db } from '../../driveRuntime';
+import { type ImportExtras, importSummary, missingAttachments, settingNames, settingsToFill } from '../../db/importer';
 import { type ConflictPolicy, type ImportPlan, type KindPlan, countKind, writeCount } from '../../domain/importPlan';
 
 export interface PendingImport {
@@ -54,7 +55,10 @@ export function ImportDialog({ pending, onClose, onDone }: { pending: PendingImp
   const conflicts = plan.flights.conflicts.length + plan.fstd.conflicts.length + plan.experience.conflicts.length;
   const blocked = errors.length > 0 && !skipInvalid;
   const fills = pending.extras.settings ? settingsToFill(data.settings, pending.extras.settings).filled : [];
-  const attachments = pending.extras.attachments?.length ?? 0;
+  const [attachments, setAttachments] = useState(0);
+  useEffect(() => {
+    void missingAttachments(db, pending.extras.attachments ?? []).then(setAttachments).catch(() => undefined);
+  }, [pending]);
   const sample = [...plan.flights.conflicts.map((c) => ({ label: `Flight ${c.incoming.date} ${c.incoming.registration}`, a: c.existing, b: c.incoming })),
     ...plan.fstd.conflicts.map((c) => ({ label: `Simulator ${c.incoming.date}`, a: c.existing, b: c.incoming })),
     ...plan.experience.conflicts.map((c) => ({ label: `Experience "${c.incoming.source}"`, a: c.existing, b: c.incoming }))].slice(0, 4);

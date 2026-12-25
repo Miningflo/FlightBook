@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LogbookDB } from './db';
 import { DexieRepository } from './repository';
-import { applyImport, importSummary, readBundle, settingsToFill, type ImportResult } from './importer';
+import { applyImport, importSummary, missingAttachments, readBundle, settingsToFill, type ImportResult } from './importer';
 import { defaultSettings } from './db';
 import { emptyForm, formToFlightInput, updateForm, type FlightFormState } from '../domain/flightForm';
 import { toggleRole } from '../domain/roles';
@@ -244,5 +244,15 @@ describe('what an import says it did', () => {
     expect(settingsToFill(defaultSettings(), incoming).filled).toEqual(['pilotName', 'licenceNumber']);
     expect(settingsToFill({ ...defaultSettings(), pilotName: 'Kept' }, incoming).patch).toEqual({ licenceNumber: 'X-1' });
     expect(settingsToFill({ ...defaultSettings(), pilotName: 'Kept', licenceNumber: 'Kept' }, incoming).filled).toEqual([]);
+  });
+});
+
+describe('attachments an import would still add', () => {
+  it('leaves out the stored ones and those without a flight', async () => {
+    await ra.saveFlight(flightInput());
+    const [f] = await a.flights.toArray();
+    const file = (id: string, flightId: string) => ({ id, flightId, name: 'x', mime: 'text/plain', size: 1, createdAt: 1, updatedAt: 1, blob: new Blob(['x']) });
+    await a.attachments.add(file('stored', f!.id));
+    expect(await missingAttachments(a, [file('stored', f!.id), file('new', f!.id), file('orphan', 'no-such-flight')])).toBe(1);
   });
 });
