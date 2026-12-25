@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeNight } from './night';
+import { canComputeNight, computeNight, MAX_NIGHT_SPAN_MS } from './night';
 import { isNightAt } from './sun';
 import { HOUR, MIN, findCrossing, mulberry32, referenceNightMin, solarNoonUtc, utc } from './testUtils';
 
@@ -176,5 +176,16 @@ describe('computeNight: randomised properties', () => {
       const parts = stay(from, dep, dep + cut * MIN).nightMin + stay(from, dep + cut * MIN, dep + mins * MIN).nightMin;
       expect(parts).toBe(whole);
     }
+  });
+});
+
+describe('the spans night time is worked out for', () => {
+  const dep = Date.UTC(2026, 2, 5, 10);
+  it('covers any real flight and refuses the centuries a half-typed year asks for', () => {
+    expect(canComputeNight(dep, dep + 3_600_000)).toBe(true);
+    expect(canComputeNight(dep, dep + MAX_NIGHT_SPAN_MS)).toBe(true);
+    expect(canComputeNight(dep, dep + MAX_NIGHT_SPAN_MS + 1)).toBe(false);
+    expect(canComputeNight(Date.UTC(202, 2, 5, 10), dep)).toBe(false);
+    expect(canComputeNight(dep, dep)).toBe(false);
   });
 });

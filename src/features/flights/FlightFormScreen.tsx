@@ -23,7 +23,7 @@ import {
 } from '../../domain/flightForm';
 import { setRoleMinutes, toggleRole } from '../../domain/roles';
 import { dateOfTimestamp, effectiveArrDate, formatHHMM, resolveBlockTimes } from '../../domain/time';
-import { computeNight } from '../../domain/night';
+import { canComputeNight, computeNight } from '../../domain/night';
 import {
   defaultsFromHistory,
   findAircraftByRegistration,
@@ -62,6 +62,9 @@ export function FlightFormScreen({ flight, from }: { flight?: Flight; from?: Cla
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // True while the landing date field holds no complete date, which it does between two keystrokes. Showing the
+  // automatic date then would overwrite what is being typed.
+  const [landingBlank, setLandingBlank] = useState(false);
 
   const dirty = editableSnapshot(form) !== editableSnapshot(initial);
   const discardDialog = useDiscardGuard(dirty, 'Your unsaved changes to this flight will be lost.');
@@ -80,7 +83,7 @@ export function FlightFormScreen({ flight, from }: { flight?: Flight; from?: Cla
       const dep = found.get(depCode);
       const arr = found.get(arrCode);
       const t = resolveBlockTimes(form.date, form.depClock, form.arrClock, form.arrDate);
-      const auto = dep && arr && t && t.arr > t.dep
+      const auto = dep && arr && t && canComputeNight(t.dep, t.arr)
         ? computeNight({ depTime: t.dep, arrTime: t.arr, from: dep, to: arr })
         : null;
       setAirportInfo({ count, dep, arr });
@@ -104,7 +107,8 @@ export function FlightFormScreen({ flight, from }: { flight?: Flight; from?: Cla
 
   // The landing date follows the take-off date and times (next day if the arrival clock is earlier) until it is set by hand.
   const autoLandingDate = effectiveArrDate(form.date, form.depClock, form.arrClock);
-  const landingDate = effectiveArrDate(form.date, form.depClock, form.arrClock, form.arrDate) ?? form.date;
+  // a date set by hand is shown as it is, also before the times are in and while its year is half typed
+  const landingDate = form.arrDate || (autoLandingDate ?? form.date);
   const landingHint = !form.arrDate
     ? (autoLandingDate && autoLandingDate !== form.date ? 'Next day: the flight crossed midnight UTC.' : 'Same day. Change it if you landed on another date.')
     : (landingDate === form.date ? 'Same day.' : landingDate > form.date ? 'Set by hand.' : 'Before take-off: check this date.');
@@ -168,7 +172,8 @@ export function FlightFormScreen({ flight, from }: { flight?: Flight; from?: Cla
           </Field>
         </div>
         <Field label="Landing date (UTC)" hint={landingHint} htmlFor="f-arrdate">
-          <input id="f-arrdate" className="input" type="date" value={landingDate} onChange={(e) => onLandingDate(e.target.value)} />
+          <input id="f-arrdate" className="input" type="date" value={landingBlank ? '' : landingDate}
+            onChange={(e) => { setLandingBlank(!e.target.value); onLandingDate(e.target.value); }} onBlur={() => setLandingBlank(false)} />
         </Field>
         <div className="total-box">
           <div>

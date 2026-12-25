@@ -40,6 +40,15 @@ export interface NightResult {
 }
 
 /**
+ * The longest span night time is worked out for. It is done minute by minute on the screen's own thread, and a
+ * half-typed year (0202 on the way to 2026) would otherwise ask for centuries of minutes and freeze the app.
+ */
+export const MAX_NIGHT_SPAN_MS = 7 * 86_400_000;
+
+export const canComputeNight = (depTime: Timestamp, arrTime: Timestamp): boolean =>
+  arrTime > depTime && arrTime - depTime <= MAX_NIGHT_SPAN_MS;
+
+/**
  * Night minutes of a flight. The position moves along the great circle from the
  * departure to the arrival airport at constant speed over the block time. Each whole
  * minute is classified by the sun's altitude at its midpoint, so the result is an
